@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desert Mirage — cross the dunes, wake the pyramid</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #2b1c0a;
+    color: #fff3d6;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 5px 14px;
+    background: #4a2f0e;
+    border-bottom: 3px solid #ffd23f;
+    flex: 0 0 auto;
+  }
+  .brand { min-width: 215px; }
+  .brand h1 { margin: 0; font-size: 23px; letter-spacing: 2px; color: #ffd23f; line-height: 1; }
+  .brand p { margin: 2px 0 0; font-size: 11px; color: #e8c98a; }
+  .hud { display: flex; gap: 8px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .stat {
+    background: #2b1c0a; border: 1px solid #8a6a2a; border-radius: 9px;
+    padding: 3px 10px; text-align: center; min-width: 88px;
+  }
+  .stat .label { display: block; font-size: 9px; letter-spacing: 1.4px; color: #e8c98a; }
+  .stat .value { display: block; font-size: 19px; font-weight: bold; color: #ffffff; line-height: 1.15; }
+  .stat.hot .value { color: #ff8c42; }
+  .stat.exit-stat .value { color: #2ee59d; }
+  main { display: flex; gap: 10px; padding: 7px 14px; flex: 1 1 auto; min-height: 0; }
+  #stage {
+    position: relative; flex: 1 1 auto; min-width: 0;
+    background: #e8c98a; border: 2px solid #8a6a2a; border-radius: 12px; overflow: hidden;
+  }
+  #maze-canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+  #pause-badge {
+    display: none; position: absolute; top: 8px; right: 12px;
+    background: #ffd23f; color: #2b1c0a; font-weight: bold;
+    padding: 4px 12px; border-radius: 999px; font-size: 13px; z-index: 4;
+  }
+  aside { flex: 0 0 298px; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+  .panel {
+    background: #4a2f0e; border: 1px solid #8a6a2a; border-radius: 11px; padding: 7px 10px;
+  }
+  .panel h2 { margin: 0 0 3px; font-size: 12px; letter-spacing: 1.1px; color: #ffd23f; }
+  .panel p { margin: 2px 0; font-size: 12px; line-height: 1.35; color: #fff3d6; }
+  .panel .dim { color: #e8c98a; font-size: 11px; }
+  #minimap-box { width: 176px; margin: 0 auto; }
+  #minimap-canvas { display: block; width: 100%; border-radius: 7px; border: 1px solid #8a6a2a; }
+  #water-bar { height: 10px; background: #2b1c0a; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+  #water-fill { height: 100%; width: 100%; background: #2e9db4; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  button {
+    font-family: inherit; font-size: 12px; font-weight: bold;
+    padding: 7px 3px; border-radius: 9px; border: 2px solid #ffd23f;
+    background: #ffd23f; color: #2b1c0a; cursor: pointer;
+  }
+  button.secondary { background: #2b1c0a; color: #fff3d6; border-color: #8a6a2a; }
+  button:hover { filter: brightness(1.08); }
+  .legend { font-size: 11px; line-height: 1.5; color: #fff3d6; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: middle; margin-right: 5px; }
+  #message-bar {
+    font-size: 12px; line-height: 1.3; color: #ffe9a8; min-height: 16px; visibility: hidden;
+  }
+  footer {
+    flex: 0 0 auto; padding: 2px 14px 4px; font-size: 11px; color: #e8c98a;
+    text-align: center; white-space: nowrap; overflow: hidden;
+  }
+  footer b { color: #fff3d6; }
+  #overlay {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(43, 28, 10, 0.88); z-index: 5; padding: 24px;
+  }
+  #overlay h2 { margin: 0 0 8px; font-size: 36px; letter-spacing: 2px; color: #ffd23f; }
+  #overlay p { margin: 6px 0; font-size: 16px; line-height: 1.5; max-width: 540px; }
+  #overlay button { margin-top: 14px; padding: 11px 24px; font-size: 16px; }
+  kbd {
+    background: #2b1c0a; border: 1px solid #8a6a2a; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 6px; font-family: inherit; font-size: 11px;
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; height: auto; }
+    main { flex-direction: column; }
+    aside { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🏜 DESERT MIRAGE</h1>
+    <p>Cross the dunes. Wake the pyramid.</p>
+  </div>
+  <div class="hud" aria-label="Run status">
+    <div class="stat"><span class="label">LEVEL</span><span class="value" id="hud-level">LEVEL 1 / 6</span></div>
+    <div class="stat hot"><span class="label">⏱ TIME</span><span class="value" id="hud-time">00:00</span></div>
+    <div class="stat"><span class="label">👣 MOVES</span><span class="value" id="hud-moves">0</span></div>
+    <div class="stat"><span class="label">🪲 SCARABS</span><span class="value" id="hud-scarabs">0/3</span></div>
+    <div class="stat"><span class="label">💧 WATER</span><span class="value" id="hud-water">100%</span></div>
+    <div class="stat"><span class="label">🌪 SAND SHIFT IN</span><span class="value" id="hud-shift">10 moves</span></div>
+    <div class="stat"><span class="label">🗺 MAP FOUND</span><span class="value" id="hud-map">0%</span></div>
+    <div class="stat"><span class="label">▲ PYRAMID EXIT</span><span class="value" id="hud-exit">SEALED</span></div>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="maze-canvas" width="880" height="600"></canvas>
+    <div id="pause-badge">PAUSED — press P</div>
+    <div id="overlay">
+      <h2 id="overlay-title">PYRAMID REACHED!</h2>
+      <p id="overlay-body"></p>
+      <button id="overlay-button" type="button">NEXT LEVEL →</button>
+    </div>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2>🗺 LIVE MAP — FILLS AS YOU EXPLORE</h2>
+      <div id="minimap-box"><canvas id="minimap-canvas" width="176" height="176"></canvas></div>
+      <p class="dim">Dark = unknown desert. Walk to reveal it. The pyramid glows once glimpsed.</p>
+    </div>
+    <div class="panel">
+      <h2>YOUR QUEST</h2>
+      <p id="level-note">Level 1: Learn the dunes.</p>
+      <p id="scarab-legend">Scarabs to wake the pyramid: 3.</p>
+      <div id="water-bar" aria-label="Water remaining"><div id="water-fill"></div></div>
+      <p class="legend">
+        <span class="dot" style="background:#f7b731"></span>Pyramid EXIT — sealed until all scarabs are found<br>
+        <span class="dot" style="background:#ffd23f"></span>Gold scarabs wake the pyramid<br>
+        <span class="dot" style="background:#2e9db4"></span>Oasis refills your water<br>
+        <span class="dot" style="background:#b98a3e"></span>Quicksand costs DOUBLE moves + extra water<br>
+        <span class="dot" style="background:#d9b36a"></span>Shifting sand walls slide one tile — check the counter
+      </p>
+      <p id="message-bar" role="status"></p>
+    </div>
+    <div class="buttons">
+      <button id="btn-new" type="button">🎲 NEW MAZE</button>
+      <button id="btn-hint" type="button">💡 HINT (+5s)</button>
+      <button id="btn-restart" type="button">↺ RESTART</button>
+      <button id="btn-wait" type="button">⏳ WAIT / SHIFT</button>
+      <button id="btn-pause" type="button" class="secondary">⏸ PAUSE (P)</button>
+      <button id="btn-sound" type="button" class="secondary">SOUND: ON</button>
+      <button id="btn-prev-level" type="button" class="secondary">◀ LEVEL</button>
+      <button id="btn-next-level" type="button" class="secondary">LEVEL ▶</button>
+      <button id="btn-start" type="button" class="secondary" style="display:none">START</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  Move: <b><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></b> or <b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b> · Click a square to walk there · <b>Space</b> wait for the dunes · <b><kbd>R</kbd></b> Restart · <b><kbd>H</kbd></b> Hint · <b><kbd>P</kbd></b> Pause · <b><kbd>N</kbd></b> New maze · 6 levels, bigger ruins, more quicksand, faster shifting sand.
+</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
